@@ -1230,7 +1230,7 @@ window.addEventListener('resize', () => {
     }
 
     // Reveal quote smoothly after animation settles (~11s)
-    if (!shown && now - startTime > 11000) {
+    if (!shown && now - startTime > 50000) {
       shown = true;
       quoteEl.style.opacity = "1";
       quoteEl.style.transform = "translateY(0)";
