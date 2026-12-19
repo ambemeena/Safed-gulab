@@ -1242,5 +1242,264 @@ window.addEventListener('resize', () => {
   requestAnimationFrame(loop);
 })();
 </script>
+<canvas id="fireworks-overlay" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;"></canvas>
+
+<script>
+(() => {
+  const audio = document.getElementById("bg-music");
+  const canvas = document.getElementById("fireworks-overlay");
+  const ctx = canvas.getContext("2d");
+
+  const START_AT_SEC = 53;
+  const GRAVITY = 0.065;
+  const DRAG = 0.986;
+
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const palettes = [
+    ["#fff6d6", "#ffd27d", "#ff9f43"], // champagne gold
+    ["#ffffff", "#ffe8a3", "#f6b93b"], // warm white-gold
+    ["#ffd1dc", "#ff85a1", "#ffe5ec"], // soft rose-pearl
+    ["#caf0f8", "#90e0ef", "#fff3b0"], // icy cyan-gold
+    ["#e0aaff", "#c77dff", "#ffd166"]  // royal violet-gold
+  ];
+
+  const rockets = [];
+  const sparks = [];
+  const trails = [];
+  let nextLaunchAt = 0;
+  let lastTime = performance.now();
+
+  function rand(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function isMusicAt53() {
+    return Boolean(audio && !audio.paused && audio.currentTime >= START_AT_SEC);
+  }
+
+  function spawnRocket() {
+    const palette = palettes[Math.floor(Math.random() * palettes.length)];
+    const startX = rand(w * 0.14, w * 0.86);
+    const targetY = rand(h * 0.14, h * 0.46);
+    const distance = Math.max(160, h - targetY);
+    const vy = -Math.sqrt(2 * GRAVITY * distance * 1.18);
+
+    rockets.push({
+      x: startX,
+      y: h + 10,
+      vx: rand(-1.3, 1.3),
+      vy,
+      targetY,
+      palette,
+      hueShift: rand(-0.15, 0.15)
+    });
+  }
+
+  function explode(x, y, palette) {
+    const typeRoll = Math.random();
+    const isWillow = typeRoll > 0.68;
+    const count = isWillow ? 130 : 165;
+
+    // Bright initial flash core
+    sparks.push({
+      x, y, vx: 0, vy: 0,
+      size: 28,
+      alpha: 0.85,
+      decay: 0.09,
+      color: "#fff8e7",
+      flash: true,
+      twinkle: false,
+      crackle: false
+    });
+
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + rand(-0.08, 0.08);
+      const speed = isWillow ? rand(1.4, 6.2) : rand(1.8, 8.6);
+      const color = palette[Math.floor(Math.random() * palette.length)];
+
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (isWillow ? 0.8 : 0.2),
+        size: rand(1.2, isWillow ? 2.4 : 3.1),
+        alpha: 1,
+        decay: isWillow ? rand(0.008, 0.015) : rand(0.012, 0.024),
+        drag: isWillow ? 0.972 : DRAG,
+        gravity: isWillow ? 0.085 : GRAVITY,
+        color,
+        flash: false,
+        twinkle: Math.random() < 0.55,
+        phase: rand(0, Math.PI * 2),
+        crackle: !isWillow && Math.random() < 0.14,
+        cracked: false,
+        history: []
+      });
+    }
+  }
+
+  function spawnCrackle(x, y, color) {
+    for (let i = 0; i < 10; i++) {
+      const a = rand(0, Math.PI * 2);
+      const spd = rand(0.8, 2.8);
+      sparks.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        size: rand(0.9, 1.8),
+        alpha: 1,
+        decay: rand(0.035, 0.06),
+        drag: 0.94,
+        gravity: 0.04,
+        color,
+        flash: false,
+        twinkle: true,
+        phase: rand(0, Math.PI * 2),
+        crackle: false,
+        cracked: true,
+        history: []
+      });
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - lastTime) / 16.6667, 2);
+    lastTime = now;
+
+    // Fade previous frames smoothly for realistic trails
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.globalCompositeOperation = "lighter";
+
+    const synced = isMusicAt53();
+
+    if (synced && now >= nextLaunchAt) {
+      const salvo = Math.random() < 0.32 ? 2 : 1;
+      for (let i = 0; i < salvo; i++) spawnRocket();
+      nextLaunchAt = now + rand(340, 880);
+    }
+
+    // Update rising rockets
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      r.vy += GRAVITY * dt;
+
+      trails.push({
+        x: r.x,
+        y: r.y,
+        alpha: 0.9,
+        color: r.palette[0]
+      });
+
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff5d6";
+      ctx.fill();
+
+      if (r.vy >= 0 || r.y <= r.targetY) {
+        explode(r.x, r.y, r.palette);
+        rockets.splice(i, 1);
+      }
+    }
+
+    // Rocket exhaust trails
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const t = trails[i];
+      ctx.globalAlpha = t.alpha * 0.65;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      t.alpha -= 0.06 * dt;
+      if (t.alpha <= 0) trails.splice(i, 1);
+    }
+
+    // Update sparkling bursts
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+
+      if (s.flash) {
+        const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.size);
+        grad.addColorStop(0, `rgba(255, 250, 235, ${s.alpha})`);
+        grad.addColorStop(1, "rgba(255, 210, 125, 0)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+        s.alpha -= s.decay * dt;
+        if (s.alpha <= 0) sparks.splice(i, 1);
+        continue;
+      }
+
+      s.history.push({ x: s.x, y: s.y });
+      if (s.history.length > 6) s.history.shift();
+
+      s.vx *= Math.pow(s.drag, dt);
+      s.vy = s.vy * Math.pow(s.drag, dt) + s.gravity * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.alpha -= s.decay * dt;
+      s.phase += 0.38 * dt;
+
+      if (s.crackle && !s.cracked && s.alpha < 0.42) {
+        s.cracked = true;
+        spawnCrackle(s.x, s.y, "#fff3c4");
+      }
+
+      if (s.alpha <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+
+      const flicker = s.twinkle ? (0.45 + 0.55 * Math.abs(Math.sin(s.phase))) : 1;
+      const finalAlpha = Math.max(0, Math.min(1, s.alpha * flicker));
+
+      if (s.history.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(s.history[0].x, s.history[0].y);
+        for (let k = 1; k < s.history.length; k++) {
+          ctx.lineTo(s.history[k].x, s.history[k].y);
+        }
+        ctx.lineTo(s.x, s.y);
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = finalAlpha * 0.55;
+        ctx.lineWidth = s.size * 0.7;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * (0.7 + 0.4 * flicker), 0, Math.PI * 2);
+      ctx.fillStyle = flicker > 0.88 ? "#ffffff" : s.color;
+      ctx.globalAlpha = finalAlpha;
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
