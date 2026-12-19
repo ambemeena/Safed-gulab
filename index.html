@@ -48,7 +48,7 @@
 <div id="loader"><div class="dot"></div><div class="t">Gathering “I love you” in 117 languages…</div><div class="s">Just a moment, the flower is about to bloom</div></div>
 <div id="letter"><div class="paper">
 <p>If I could, I'd learn every language in the world just to tell you how much I love you. But since words are never enough, I made you something that says it 22,000 times, in 177 different languages. A little piece of my heart, made just for you ❤️</p>
-<p>I wanted to give you something that you could never finish reading before knowing how much I LOVEEEE youuuuuuuuuuuuu bohoooootttttttt saaaraaaaaaaaaaa meri jaaaaannnnnn,<br>So I made something for you❤️</p>
+<p>I wanted to give you something that you could never finish reading before knowing how much i love you...I LOVEEEE youuuuuuuuuuuuu bohoooootttttttt saaaraaaaaaaaaaa meri jaaaaannnnnn,<br>Aapne mere liye itna pyara calculator bnaya🥹,So I made something for you❤️</p>
 <button id="open" type="button" disabled>Preparing your flower…</button>
 </div></div>
 <div id="ui"><div id="hint">Drag to rotate · scroll or pinch to zoom · press R to replay</div><button id="replay" type="button">Replay</button></div>
@@ -61,6 +61,7 @@
 
 /* ============================================================ DATA: "I love you" × 117 */
 const LANGS = [
+{lang:"Bengali",text:"আমি তোমাকে ভালোবাসি",font:"bengali"},
 {lang:"English",text:"I Love You",font:"latin"},
 {lang:"Hindi",text:"मैं तुमसे प्यार करता हूँ",font:"devanagari"},
 {lang:"Bengali",text:"আমি তোমাকে ভালোবাসি",font:"bengali"},
@@ -1084,6 +1085,24 @@ window.addEventListener('resize', () => {
   });
 })();
 })();
+</script>
+<audio id="bg-music" src="./song.mp3" loop preload="metadata"></audio>
+<button id="music-btn" type="button" style="position:fixed;bottom:18px;right:18px;z-index:9999;padding:10px 14px;border-radius:999px;border:none;cursor:pointer;">
+  Play Song
+</button>
+<script>
+  const audio = document.getElementById("bg-music");
+  const btn = document.getElementById("music-btn");
+
+  btn.addEventListener("click", async () => {
+    if (audio.paused) {
+      await audio.play();
+      btn.textContent = "Pause Song";
+    } else {
+      audio.pause();
+      btn.textContent = "Play Song";
+    }
+  });
 </script>
 </body>
 </html>
